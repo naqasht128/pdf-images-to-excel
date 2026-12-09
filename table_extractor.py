@@ -155,7 +155,13 @@ def _group_boxes_into_table(rec_texts: List[str], rec_polys) -> List[List[str]]:
                 out_row.extend([m.group(1), m.group(2)])
             else:
                 m_extra8 = re.match(r"^(3\d{9})8$", compact)
-                out_row.append(m_extra8.group(1) if m_extra8 else text)
+                m_sim_id = re.match(r"^\d(89\d{16,})$", compact)
+                if m_extra8:
+                    out_row.append(m_extra8.group(1))
+                elif m_sim_id:
+                    out_row.append(m_sim_id.group(1))
+                else:
+                    out_row.append(text)
         normalized_rows.append(out_row)
 
     return normalized_rows
