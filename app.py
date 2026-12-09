@@ -80,7 +80,10 @@ class PdfImagesToExcelApp:
 
         # Window icon (title bar + taskbar)
         try:
-            self.root.iconbitmap("assets/app.ico")
+            ico_path = "assets/app.ico"
+            if getattr(sys, 'frozen', False):
+                ico_path = os.path.join(sys._MEIPASS, "assets", "app.ico")
+            self.root.iconbitmap(ico_path)
         except Exception:
             pass
 
