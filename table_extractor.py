@@ -143,7 +143,19 @@ def _group_boxes_into_table(rec_texts: List[str], rec_polys) -> List[List[str]]:
         current_row.sort(key=lambda t: t[0])
         rows.append(current_row)
 
-    return [[cell[2] for cell in row] for row in rows]
+    # Split any merged "10-digit SIM No + 18+ digit SIM ID" cells into two cells
+    normalized_rows: List[List[str]] = []
+    for row in rows:
+        out_row: List[str] = []
+        for _, _, text in row:
+            m = re.match(r"^(3\d{9})\s*(89\d{16,})$", text.replace(" ", ""))
+            if m:
+                out_row.extend([m.group(1), m.group(2)])
+            else:
+                out_row.append(text)
+        normalized_rows.append(out_row)
+
+    return normalized_rows
 
 
 def _write_table_to_sheet(
