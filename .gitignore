@@ -1,0 +1,6 @@
+paddle_env/
+__pycache__/
+*.py[cod]
+_temp_pdf_pages/
+temp_pages/
+*.xlsx
