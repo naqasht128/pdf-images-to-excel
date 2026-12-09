@@ -30,7 +30,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name='PdfImagesToExcel',
+    name='JPG-PDF to Excel',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
