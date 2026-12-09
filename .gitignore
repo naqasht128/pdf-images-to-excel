@@ -4,3 +4,5 @@ __pycache__/
 _temp_pdf_pages/
 temp_pages/
 *.xlsx
+build/
+dist/
