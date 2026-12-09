@@ -24,12 +24,10 @@ ACCENT_GREEN_HOVER = "#2ea043"
 ACCENT_BLUE = "#007acc"   # Links, secondary accents
 BTN_SEC_BG = "#3a3d41"    # Secondary buttons
 BTN_SEC_HOVER = "#45494e"
-UPDATE_BANNER_BG = "#1a314c"  # Royal blue update banner
 UI_FONT = ("Segoe UI", 9)
 MONO_FONT = ("Consolas", 9)
 
 CURRENT_VERSION = "2.0.0"
-LATEST_VERSION = "2.1.0"  # Simulated latest version for update banner demo
 
 
 def set_dark_title_bar(window: tk.Tk | tk.Toplevel):
@@ -89,10 +87,8 @@ class PdfImagesToExcelApp:
 
         self.input_paths = []
         self.is_running = False
-        self.update_available = LATEST_VERSION != CURRENT_VERSION
         self._build_ui()
         self._center_window()
-        self._kickoff_update_check()
         # Ensure dark title bar applies after window is fully created
         self.root.after(100, lambda: set_dark_title_bar(self.root))
 
@@ -168,35 +164,6 @@ class PdfImagesToExcelApp:
         ttk.Label(header, text="Extract tables from JPG, PDFs and images into formatted Excel workbooks",
                   font=UI_FONT, foreground=TEXT_MUTED, background=BG_DARK).pack(anchor="w", pady=(3, 0))
 
-        # ── Dynamic Update Banner (royal blue) ──
-        self.update_banner = tk.Frame(container, bg=UPDATE_BANNER_BG, height=32)
-        self.update_banner.pack_propagate(False)
-
-        banner_inner = tk.Frame(self.update_banner, bg=UPDATE_BANNER_BG)
-        banner_inner.pack(fill="both", expand=True, padx=10, pady=4)
-
-        self.update_msg = tk.Label(banner_inner, text="",
-                                   font=UI_FONT, foreground=TEXT_WHITE,
-                                   bg=UPDATE_BANNER_BG, anchor="w")
-        self.update_msg.pack(side="left", fill="x", expand=True)
-
-        banner_btns = tk.Frame(banner_inner, bg=UPDATE_BANNER_BG)
-        banner_btns.pack(side="right")
-
-        self.update_btn = tk.Button(banner_btns, text="⬇ Update Now",
-                                    font=UI_FONT, bg=ACCENT_GREEN, fg=TEXT_WHITE,
-                                    bd=0, padx=8, pady=2, cursor="hand2",
-                                    command=self._update_now)
-        self.update_btn.pack(side="left", padx=(0, 5))
-
-        self.close_update_btn = tk.Button(banner_btns, text="✕",
-                                          font=UI_FONT, bg=UPDATE_BANNER_BG,
-                                          fg=TEXT_MUTED, bd=0, padx=5, pady=2,
-                                          cursor="hand2", command=self._hide_update_banner)
-        self.close_update_btn.pack(side="left")
-
-        self._hide_update_banner()
-
         # ── 1. Input section card ──
         input_frame = ttk.LabelFrame(container, text="1  ·  Select Input Files / PDFs / Folder",
                                      style="TLabelframe", padding=8)
@@ -240,17 +207,27 @@ class PdfImagesToExcelApp:
 
         out_row = ttk.Frame(output_frame, style="TFrame")
         out_row.pack(fill="x", pady=(0, 5))
-        self.output_var = tk.StringVar(value=str(Path.cwd() / "extracted_tables.xlsx"))
+        self.output_var = tk.StringVar(value="")
         ttk.Entry(out_row, textvariable=self.output_var).pack(side="left", fill="x", expand=True, padx=(0, 5))
         ttk.Button(out_row, text="Browse…", command=self._browse_output).pack(side="left")
 
-        self.separate_sheets_var = tk.BooleanVar(value=False)
-        ttk.Checkbutton(
-            output_frame,
-            text="Create a separate Excel sheet per page / image   "
-                 "(leave unchecked to combine all tables into one sheet)",
-            variable=self.separate_sheets_var,
-        ).pack(anchor="w", pady=(2, 0))
+        self.single_file_var = tk.BooleanVar(value=True)
+        self.separate_files_var = tk.BooleanVar(value=False)
+
+        def _toggle_single():
+            if self.single_file_var.get():
+                self.separate_files_var.set(False)
+
+        def _toggle_separate():
+            if self.separate_files_var.get():
+                self.single_file_var.set(False)
+
+        cb_row = ttk.Frame(output_frame, style="TFrame")
+        cb_row.pack(anchor="w", pady=(2, 0))
+        ttk.Checkbutton(cb_row, text="Single File (combine all into one sheet)",
+                        variable=self.single_file_var, command=_toggle_single).pack(side="left", padx=(0, 15))
+        ttk.Checkbutton(cb_row, text="Separate Files (sheet per page / image)",
+                        variable=self.separate_files_var, command=_toggle_separate).pack(side="left")
 
         # ── 3. Processing section card ──
         progress_frame = ttk.LabelFrame(container, text="3  ·  Processing Progress",
@@ -341,41 +318,6 @@ class PdfImagesToExcelApp:
         else:
             self.empty_hint.pack(anchor="center", pady=(10, 6))
 
-    # ── Update system (blueprint UI) ───────────────────────────
-
-    def _kickoff_update_check(self):
-        """Background update check (non-blocking). Wired to Supabase/GitHub later."""
-        def worker():
-            import time
-            time.sleep(1.5)
-            if self.update_available:
-                self.root.after(0, self._show_update_banner)
-
-        threading.Thread(target=worker, daemon=True).start()
-
-    def _show_update_banner(self):
-        self.update_msg.configure(
-            text=f"ℹ New Update Available: PDF & Images to Excel v{LATEST_VERSION}"
-        )
-        self.update_banner.pack(fill="x", pady=(0, 7))
-
-    def _hide_update_banner(self):
-        self.update_banner.pack_forget()
-
-    def _update_now(self):
-        messagebox.showinfo("Update",
-                            f"Downloading PDF & Images to Excel v{LATEST_VERSION}...\n"
-                            "Update server integration can be wired here (Supabase + GitHub Releases).")
-
-    def _check_update_about(self):
-        if self.update_available:
-            messagebox.showinfo("Update Available",
-                                f"A new version v{LATEST_VERSION} is available.\n"
-                                "Update server integration can be wired here (Supabase + GitHub Releases).")
-        else:
-            messagebox.showinfo("Up to Date",
-                                f"You are already on the latest version v{CURRENT_VERSION}.")
-
     def _show_about(self):
         dlg = tk.Toplevel(self.root)
         dlg.title("About")
@@ -411,11 +353,8 @@ class PdfImagesToExcelApp:
         tk.Label(sup_inner, text="Email: tahir.naqash4@gmail.com   |   WhatsApp: 0333-9962474",
                  font=UI_FONT, fg=TEXT_MAIN, bg=BG_DARK).pack(anchor="w")
 
-        # Update button row
         btn_frame = tk.Frame(card, bg=CARD_BG)
         btn_frame.pack(fill="x", pady=(0, 10))
-        ttk.Button(btn_frame, text="🔄 Check for Update", command=self._check_update_about,
-                   style="Accent.TButton").pack(side="left", padx=(0, 8))
         ttk.Button(btn_frame, text="Close", command=dlg.destroy, style="TButton").pack(side="left")
 
     # ── Actions ────────────────────────────────────────────────
@@ -505,7 +444,7 @@ class PdfImagesToExcelApp:
         self.err_var.set("Errors: 0")
 
         out_path = Path(out_str)
-        separate = self.separate_sheets_var.get()
+        separate = self.separate_files_var.get()
         files = list(self.input_paths)
 
         def worker():
