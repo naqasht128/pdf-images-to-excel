@@ -1,5 +1,5 @@
 import os
-import fitz  # PyMuPDF
+import pymupdf as fitz  # PyMuPDF (fitz alias kept for backward-compatible API)
 from paddleocr import PaddleOCR
 from openpyxl import Workbook
 from openpyxl.styles import PatternFill

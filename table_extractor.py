@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 from typing import Callable, List, Optional, Tuple
 
-import fitz  # PyMuPDF
+import pymupdf as fitz  # PyMuPDF (fitz alias kept for backward-compatible API)
 from bs4 import BeautifulSoup
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
