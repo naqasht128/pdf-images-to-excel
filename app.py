@@ -71,7 +71,7 @@ class _StreamRedirector:
 class PdfImagesToExcelApp:
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title("PDF & Images to Excel")
+        self.root.title("JPG-PDF to Excel")
         self.root.geometry("820x650")
         self.root.minsize(700, 540)
         self.root.configure(bg=BG_DARK)
@@ -158,14 +158,14 @@ class PdfImagesToExcelApp:
         title_row = tk.Frame(header, bg=BG_DARK)
         title_row.pack(fill="x")
 
-        ttk.Label(title_row, text="PDF & Images to Excel", font=("Segoe UI", 13, "bold"),
+        ttk.Label(title_row, text="JPG-PDF to Excel", font=("Segoe UI", 13, "bold"),
                   foreground=TEXT_WHITE, background=BG_DARK).pack(side="left")
         ttk.Label(title_row, text=f"  v{CURRENT_VERSION}", font=UI_FONT,
                   foreground=TEXT_MUTED, background=BG_DARK).pack(side="left", padx=(4, 0))
         ttk.Button(title_row, text="ⓘ About", command=self._show_about,
                    style="TButton").pack(side="right")
 
-        ttk.Label(header, text="Extract tables from PDFs and images into formatted Excel workbooks",
+        ttk.Label(header, text="Extract tables from JPG, PDFs and images into formatted Excel workbooks",
                   font=UI_FONT, foreground=TEXT_MUTED, background=BG_DARK).pack(anchor="w", pady=(3, 0))
 
         # ── Dynamic Update Banner (royal blue) ──
@@ -392,7 +392,7 @@ class PdfImagesToExcelApp:
         card = tk.Frame(dlg, bg=CARD_BG)
         card.pack(fill="both", expand=True, padx=16, pady=14)
 
-        tk.Label(card, text="PDF & Images to Excel", font=("Segoe UI", 13, "bold"),
+        tk.Label(card, text="JPG-PDF to Excel", font=("Segoe UI", 13, "bold"),
                  fg=TEXT_WHITE, bg=CARD_BG).pack(anchor="w")
         tk.Label(card, text=f"v{CURRENT_VERSION}", font=UI_FONT,
                  fg=ACCENT_BLUE, bg=CARD_BG).pack(anchor="w", pady=(2, 10))
@@ -406,10 +406,10 @@ class PdfImagesToExcelApp:
         sup_inner.pack(fill="x", padx=9, pady=9)
         tk.Label(sup_inner, text="💬 Support & Developer", font=UI_FONT,
                  fg=TEXT_MUTED, bg=BG_DARK).pack(anchor="w")
-        tk.Label(sup_inner, text="WhatsApp: click to chat   |   Email: support@example.com",
-                 font=UI_FONT, fg=TEXT_MAIN, bg=BG_DARK).pack(anchor="w", pady=(2, 0))
-        tk.Label(sup_inner, text="Portal: https://example.com", font=UI_FONT,
-                 fg=ACCENT_BLUE, bg=BG_DARK, cursor="hand2").pack(anchor="w")
+        tk.Label(sup_inner, text="Developed by TN Developers & Co.", font=UI_FONT,
+                 fg=TEXT_MAIN, bg=BG_DARK).pack(anchor="w", pady=(2, 0))
+        tk.Label(sup_inner, text="Email: tahir.naqash4@gmail.com   |   WhatsApp: 0333-9962474",
+                 font=UI_FONT, fg=TEXT_MAIN, bg=BG_DARK).pack(anchor="w")
 
         # Update button row
         btn_frame = tk.Frame(card, bg=CARD_BG)
