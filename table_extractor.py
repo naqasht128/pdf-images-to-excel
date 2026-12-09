@@ -143,16 +143,19 @@ def _group_boxes_into_table(rec_texts: List[str], rec_polys) -> List[List[str]]:
         current_row.sort(key=lambda t: t[0])
         rows.append(current_row)
 
-    # Split any merged "10-digit SIM No + 18+ digit SIM ID" cells into two cells
+    # Split any merged "10-digit SIM No + 18+ digit SIM ID" cells into two cells,
+    # and strip stray trailing '8' from 11-digit SIM Nos (misread from adjacent SIM ID border).
     normalized_rows: List[List[str]] = []
     for row in rows:
         out_row: List[str] = []
         for _, _, text in row:
-            m = re.match(r"^(3\d{9})\s*(89\d{16,})$", text.replace(" ", ""))
+            compact = text.replace(" ", "")
+            m = re.match(r"^(3\d{9})\s*(89\d{16,})$", compact)
             if m:
                 out_row.extend([m.group(1), m.group(2)])
             else:
-                out_row.append(text)
+                m_extra8 = re.match(r"^(3\d{9})8$", compact)
+                out_row.append(m_extra8.group(1) if m_extra8 else text)
         normalized_rows.append(out_row)
 
     return normalized_rows

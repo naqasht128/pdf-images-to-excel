@@ -66,6 +66,7 @@ class PdfImagesToExcelApp:
         list_frame = ttk.Frame(input_frame)
         list_frame.pack(fill="both", expand=True, padx=8, pady=(0, 8))
         self.file_listbox = tk.Listbox(list_frame, height=6, selectmode=tk.EXTENDED)
+        self.file_listbox.bind("<Delete>", lambda _e: self._remove_selected())
         scrollbar = ttk.Scrollbar(list_frame, orient="vertical", command=self.file_listbox.yview)
         self.file_listbox.configure(yscrollcommand=scrollbar.set)
         self.file_listbox.pack(side="left", fill="both", expand=True)
