@@ -1,6 +1,11 @@
+import hashlib
+import json
 import os
 import sys
 import threading
+import urllib.error
+import urllib.request
+import uuid
 import webbrowser
 import tkinter as tk
 from pathlib import Path
@@ -28,7 +33,134 @@ BTN_SEC_HOVER = "#45494e"
 UI_FONT = ("Segoe UI", 9)
 MONO_FONT = ("Consolas", 9)
 
-CURRENT_VERSION = "2.0.7"
+CURRENT_VERSION = "2.0.8"
+ACTIVATE_URL = "https://pdfimagestoexcel.vercel.app/api/activate"
+LICENSE_DIR = Path(os.environ.get("APPDATA", Path.home())) / "JPG-PDF-to-Excel"
+LICENSE_FILE = LICENSE_DIR / "license.json"
+
+
+def get_machine_id() -> str:
+    """Return a stable, hashed machine identifier."""
+    raw = f"{uuid.getnode()}-{os.environ.get('COMPUTERNAME', 'pc')}"
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
+
+
+def verify_license_online(key: str, machine_id: str) -> tuple[bool, dict]:
+    """Validate license key against Vercel/Supabase API."""
+    payload = json.dumps({"key": key.strip().upper(), "machine_id": machine_id}).encode("utf-8")
+    req = urllib.request.Request(
+        ACTIVATE_URL,
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            return bool(data.get("valid")), data
+    except urllib.error.HTTPError as e:
+        try:
+            data = json.loads(e.read().decode("utf-8"))
+            return False, data
+        except Exception:
+            return False, {"error": f"Server returned HTTP {e.code}"}
+    except Exception as e:
+        return False, {"error": f"Connection failed: {e}"}
+
+
+def load_saved_license() -> dict | None:
+    if not LICENSE_FILE.exists():
+        return None
+    try:
+        return json.loads(LICENSE_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+
+def save_license(info: dict):
+    LICENSE_DIR.mkdir(parents=True, exist_ok=True)
+    LICENSE_FILE.write_text(json.dumps(info, indent=2), encoding="utf-8")
+
+
+def ensure_licensed(root: tk.Tk) -> dict | None:
+    """Verify saved license or prompt user for a serial key."""
+    machine_id = get_machine_id()
+    saved = load_saved_license()
+    if saved and saved.get("key"):
+        ok, resp = verify_license_online(saved["key"], machine_id)
+        if ok:
+            info = {
+                "key": saved["key"],
+                "plan": resp.get("plan", "1 Year"),
+                "expires_at": resp.get("expires_at") or "Lifetime",
+            }
+            save_license(info)
+            return info
+
+    # Show activation dialog
+    result: dict | None = None
+    scale = max(1.0, root.winfo_fpixels("1i") / 96.0)
+    dlg = tk.Toplevel(root)
+    dlg.title("Activate JPG-PDF to Excel")
+    dlg.configure(bg=BG_DARK)
+    dlg.resizable(False, False)
+    if sys.platform == "win32":
+        dlg.attributes("-toolwindow", True)
+    set_dark_title_bar(dlg)
+
+    w, h = int(430 * scale), int(230 * scale)
+    sw, sh = dlg.winfo_screenwidth(), dlg.winfo_screenheight()
+    dlg.geometry(f"{w}x{h}+{(sw - w) // 2}+{(sh - h) // 2}")
+
+    frame = tk.Frame(dlg, bg=BG_DARK, padx=18, pady=16)
+    frame.pack(fill="both", expand=True)
+
+    tk.Label(frame, text="License Activation Required", font=("Segoe UI", 12, "bold"),
+             fg=TEXT_WHITE, bg=BG_DARK).pack(anchor="w")
+    tk.Label(frame, text="Enter your serial key to activate JPG-PDF to Excel:", font=UI_FONT,
+             fg=TEXT_MUTED, bg=BG_DARK).pack(anchor="w", pady=(2, 10))
+
+    key_var = tk.StringVar()
+    entry = tk.Entry(frame, textvariable=key_var, bg=INPUT_BG, fg=TEXT_WHITE,
+                     insertbackground=TEXT_WHITE, relief="flat", font=("Consolas", 11))
+    entry.pack(fill="x", ipady=6, pady=(0, 8))
+    entry.focus_set()
+
+    err_var = tk.StringVar(value="")
+    tk.Label(frame, textvariable=err_var, font=UI_FONT, fg="#f85149", bg=BG_DARK).pack(anchor="w", pady=(0, 10))
+
+    def on_activate():
+        nonlocal result
+        k = key_var.get().strip().upper()
+        if not k:
+            err_var.set("Please enter a serial key.")
+            return
+        err_var.set("Verifying…")
+        dlg.update_idletasks()
+        ok, resp = verify_license_online(k, machine_id)
+        if ok:
+            result = {
+                "key": k,
+                "plan": resp.get("plan", "1 Year"),
+                "expires_at": resp.get("expires_at") or "Lifetime",
+            }
+            save_license(result)
+            dlg.destroy()
+        else:
+            err_var.set(resp.get("error", "Invalid license key."))
+
+    btn_row = tk.Frame(frame, bg=BG_DARK)
+    btn_row.pack(fill="x")
+    tk.Button(btn_row, text="Activate", command=on_activate, bg=ACCENT_GREEN, fg=TEXT_WHITE,
+              activebackground=ACCENT_GREEN_HOVER, activeforeground=TEXT_WHITE,
+              relief="flat", font=("Segoe UI", 9, "bold"), padx=16, pady=6, cursor="hand2").pack(side="left")
+    tk.Button(btn_row, text="Exit", command=dlg.destroy, bg=BTN_SEC_BG, fg=TEXT_WHITE,
+              activebackground=BTN_SEC_HOVER, activeforeground=TEXT_WHITE,
+              relief="flat", font=UI_FONT, padx=14, pady=6, cursor="hand2").pack(side="right")
+
+    dlg.bind("<Return>", lambda _e: on_activate())
+    dlg.wait_window()
+    return result
 
 
 def enable_dpi_awareness():
@@ -81,8 +213,9 @@ class _StreamRedirector:
 
 
 class PdfImagesToExcelApp:
-    def __init__(self, root: tk.Tk):
+    def __init__(self, root: tk.Tk, license_info: dict | None = None):
         self.root = root
+        self.license_info = license_info or {}
         self.scale = max(1.0, self.root.winfo_fpixels("1i") / 96.0)
         self.root.title("JPG-PDF to Excel")
         self.root.geometry(f"{int(720 * self.scale)}x{int(560 * self.scale)}")
@@ -363,10 +496,12 @@ class PdfImagesToExcelApp:
         status_card.pack(fill="x", pady=(0, 10))
         status_inner = tk.Frame(status_card, bg=CARD_BG)
         status_inner.pack(fill="x", padx=12, pady=10)
-        tk.Label(status_inner, text="Status: Active", font=("Segoe UI", 10, "bold"),
+        tk.Label(status_inner, text="Status: Active Subscription", font=("Segoe UI", 10, "bold"),
                  fg="#3fb950", bg=CARD_BG).pack(anchor="w")
-        tk.Label(status_inner, text=f"Version: v{CURRENT_VERSION} (Desktop Edition)", font=UI_FONT,
+        tk.Label(status_inner, text=f"Key: {self.license_info.get('key', 'Active')}", font=MONO_FONT,
                  fg=TEXT_MAIN, bg=CARD_BG).pack(anchor="w", pady=(4, 0))
+        tk.Label(status_inner, text=f"Plan: {self.license_info.get('plan', '1 Year')} | Expires: {str(self.license_info.get('expires_at', 'Lifetime'))[:10]}",
+                 font=UI_FONT, fg=TEXT_MUTED, bg=CARD_BG).pack(anchor="w", pady=(2, 0))
 
         # Developer & Support card
         sup_card = tk.Frame(card, bg=CARD_BG, bd=1, relief="solid", highlightbackground=BORDER_COLOR, highlightthickness=1)
@@ -556,7 +691,13 @@ class PdfImagesToExcelApp:
 def main():
     enable_dpi_awareness()
     root = tk.Tk()
-    PdfImagesToExcelApp(root)
+    root.withdraw()
+    license_info = ensure_licensed(root)
+    if not license_info:
+        root.destroy()
+        return
+    root.deiconify()
+    PdfImagesToExcelApp(root, license_info=license_info)
     root.mainloop()
 
 
