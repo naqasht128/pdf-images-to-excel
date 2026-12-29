@@ -58,17 +58,13 @@ jobs:
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: JPG-PDF-to-Excel-Windows
-          path: |
-            dist/JPG-PDF to Excel.exe
-            Output/JPG-PDF-to-Excel-Setup.exe
+          name: JPG-PDF-to-Excel-Setup
+          path: Output/JPG-PDF-to-Excel-Setup.exe
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.version || github.ref_name }}
           name: JPG-PDF to Excel ${{ github.event.inputs.version || github.ref_name }}
-          files: |
-            dist/JPG-PDF to Excel.exe
-            Output/JPG-PDF-to-Excel-Setup.exe
+          files: Output/JPG-PDF-to-Excel-Setup.exe
           generate_release_notes: true

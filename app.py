@@ -1,6 +1,7 @@
 import os
 import sys
 import threading
+import webbrowser
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
@@ -27,7 +28,7 @@ BTN_SEC_HOVER = "#45494e"
 UI_FONT = ("Segoe UI", 9)
 MONO_FONT = ("Consolas", 9)
 
-CURRENT_VERSION = "2.0.1"
+CURRENT_VERSION = "2.0.2"
 
 
 def enable_dpi_awareness():
@@ -334,44 +335,83 @@ class PdfImagesToExcelApp:
 
     def _show_about(self):
         dlg = tk.Toplevel(self.root)
-        dlg.title("About")
-        dlg.configure(bg=CARD_BG)
+        dlg.title("About JPG-PDF to Excel")
+        dlg.configure(bg=BG_DARK)
         dlg.transient(self.root)
         dlg.grab_set()
         dlg.resizable(False, False)
+        if sys.platform == "win32":
+            dlg.attributes("-toolwindow", True)
         set_dark_title_bar(dlg)
 
-        dlg_width = int(420 * self.scale)
-        dlg_height = int(300 * self.scale)
+        dlg_width = int(460 * self.scale)
+        dlg_height = int(380 * self.scale)
         x = self.root.winfo_rootx() + (self.root.winfo_width() - dlg_width) // 2
         y = self.root.winfo_rooty() + (self.root.winfo_height() - dlg_height) // 2
         dlg.geometry(f"{dlg_width}x{dlg_height}+{x}+{y}")
 
-        card = tk.Frame(dlg, bg=CARD_BG)
-        card.pack(fill="both", expand=True, padx=16, pady=14)
+        card = tk.Frame(dlg, bg=BG_DARK)
+        card.pack(fill="both", expand=True, padx=18, pady=16)
 
-        tk.Label(card, text="JPG-PDF to Excel", font=("Segoe UI", 13, "bold"),
-                 fg=TEXT_WHITE, bg=CARD_BG).pack(anchor="w")
-        tk.Label(card, text=f"v{CURRENT_VERSION}", font=UI_FONT,
-                 fg=ACCENT_BLUE, bg=CARD_BG).pack(anchor="w", pady=(2, 10))
-        tk.Label(card, text="Extract tables from PDFs and images into formatted Excel workbooks.",
-                 font=UI_FONT, fg=TEXT_MAIN, bg=CARD_BG, wraplength=int(370 * self.scale), justify="left").pack(anchor="w", pady=(0, 12))
+        tk.Label(card, text=f"⚡  JPG-PDF to Excel v{CURRENT_VERSION}", font=("Segoe UI", 14, "bold"),
+                 fg=TEXT_WHITE, bg=BG_DARK).pack(anchor="center", pady=(4, 4))
+        tk.Label(card, text="Extract tables from PDFs and images into formatted Excel workbooks",
+                 font=UI_FONT, fg=TEXT_MUTED, bg=BG_DARK, wraplength=int(410 * self.scale), justify="center").pack(anchor="center", pady=(0, 14))
 
-        # Support card
-        sup_card = tk.Frame(card, bg=BG_DARK, bd=1, relief="solid", highlightbackground=BORDER_COLOR, highlightthickness=1)
-        sup_card.pack(fill="x", pady=(0, 12))
-        sup_inner = tk.Frame(sup_card, bg=BG_DARK)
-        sup_inner.pack(fill="x", padx=9, pady=9)
-        tk.Label(sup_inner, text="💬 Support & Developer", font=UI_FONT,
-                 fg=TEXT_MUTED, bg=BG_DARK).pack(anchor="w")
-        tk.Label(sup_inner, text="Developed by TN Developers & Co.", font=UI_FONT,
-                 fg=TEXT_MAIN, bg=BG_DARK).pack(anchor="w", pady=(2, 0))
-        tk.Label(sup_inner, text="Email: tahir.naqash4@gmail.com   |   WhatsApp: 0333-9962474",
-                 font=UI_FONT, fg=TEXT_MAIN, bg=BG_DARK).pack(anchor="w")
+        # Status card
+        status_card = tk.Frame(card, bg=CARD_BG, bd=1, relief="solid", highlightbackground=BORDER_COLOR, highlightthickness=1)
+        status_card.pack(fill="x", pady=(0, 10))
+        status_inner = tk.Frame(status_card, bg=CARD_BG)
+        status_inner.pack(fill="x", padx=12, pady=10)
+        tk.Label(status_inner, text="Status: Active", font=("Segoe UI", 10, "bold"),
+                 fg="#3fb950", bg=CARD_BG).pack(anchor="w")
+        tk.Label(status_inner, text=f"Version: v{CURRENT_VERSION} (Desktop Edition)", font=UI_FONT,
+                 fg=TEXT_MAIN, bg=CARD_BG).pack(anchor="w", pady=(4, 0))
 
-        btn_frame = tk.Frame(card, bg=CARD_BG)
-        btn_frame.pack(fill="x", pady=(0, 10))
-        ttk.Button(btn_frame, text="Close", command=dlg.destroy, style="TButton").pack(side="left")
+        # Developer & Support card
+        sup_card = tk.Frame(card, bg=CARD_BG, bd=1, relief="solid", highlightbackground=BORDER_COLOR, highlightthickness=1)
+        sup_card.pack(fill="x", pady=(0, 16))
+        sup_inner = tk.Frame(sup_card, bg=CARD_BG)
+        sup_inner.pack(fill="x", padx=12, pady=10)
+        tk.Label(sup_inner, text="Developer & Support Information", font=("Segoe UI", 10, "bold"),
+                 fg=TEXT_WHITE, bg=CARD_BG).pack(anchor="w", pady=(0, 4))
+        tk.Label(sup_inner, text="TN Developers Co.", font=UI_FONT,
+                 fg=TEXT_MAIN, bg=CARD_BG).pack(anchor="w", pady=(0, 2))
+        tk.Label(sup_inner, text="Email: tahir.naqash4@gmail.com", font=UI_FONT,
+                 fg=TEXT_MUTED, bg=CARD_BG).pack(anchor="w")
+        tk.Label(sup_inner, text="WhatsApp: +92 333 9962474", font=UI_FONT,
+                 fg=TEXT_MUTED, bg=CARD_BG).pack(anchor="w")
+
+        btn_frame = tk.Frame(card, bg=BG_DARK)
+        btn_frame.pack(fill="x", side="bottom")
+        tk.Button(
+            btn_frame,
+            text="🔄  Check for Updates",
+            command=lambda: webbrowser.open("https://github.com/naqasht128/pdf-images-to-excel/releases/latest"),
+            bg=ACCENT_BLUE,
+            fg=TEXT_WHITE,
+            activebackground="#005a9e",
+            activeforeground=TEXT_WHITE,
+            relief="flat",
+            font=("Segoe UI", 9, "bold"),
+            padx=14,
+            pady=6,
+            cursor="hand2",
+        ).pack(side="left")
+        tk.Button(
+            btn_frame,
+            text="Close",
+            command=dlg.destroy,
+            bg=BTN_SEC_BG,
+            fg=TEXT_WHITE,
+            activebackground=BTN_SEC_HOVER,
+            activeforeground=TEXT_WHITE,
+            relief="flat",
+            font=UI_FONT,
+            padx=14,
+            pady=6,
+            cursor="hand2",
+        ).pack(side="right")
 
     # ── Actions ────────────────────────────────────────────────
 
