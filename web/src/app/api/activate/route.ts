@@ -1,10 +1,22 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+
+const SECRET_SALT = "TN-DEV-JPG-PDF-EXCEL-2026";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
+
+function expectedKeyForMachine(machineId: string): string {
+  const digest = crypto
+    .createHash("sha256")
+    .update(`${machineId.trim()}:${SECRET_SALT}`, "utf8")
+    .digest("hex")
+    .toUpperCase();
+  return `TNDEV-${digest.slice(0, 4)}-${digest.slice(4, 8)}-${digest.slice(8, 12)}-${digest.slice(12, 16)}`;
+}
 
 export async function POST(req: Request) {
   try {
@@ -18,18 +30,36 @@ export async function POST(req: Request) {
     }
 
     const normalizedKey = String(key).trim().toUpperCase();
+    const expectedKey = expectedKeyForMachine(String(machine_id));
 
-    const { data: license, error } = await supabase
+    const { data: license } = await supabase
       .from("pdf_excel_licenses")
       .select("*")
       .eq("license_key", normalizedKey)
-      .single();
+      .maybeSingle();
 
-    if (error || !license) {
-      return NextResponse.json(
-        { valid: false, error: "Invalid license key." },
-        { status: 403 }
-      );
+    if (!license) {
+      if (normalizedKey !== expectedKey) {
+        return NextResponse.json(
+          { valid: false, error: "Invalid license key." },
+          { status: 403 }
+        );
+      }
+
+      // Auto-register valid hardware-signed key in Supabase
+      await supabase.from("pdf_excel_licenses").insert({
+        license_key: normalizedKey,
+        machine_id: String(machine_id),
+        plan: "1 Year",
+        is_active: true,
+        activated_at: new Date().toISOString(),
+      });
+
+      return NextResponse.json({
+        valid: true,
+        plan: "1 Year",
+        expires_at: null,
+      });
     }
 
     if (!license.is_active) {
