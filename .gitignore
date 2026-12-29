@@ -1,4 +1,5 @@
 paddle_env/
+.venv/
 __pycache__/
 *.py[cod]
 _temp_pdf_pages/
@@ -6,3 +7,7 @@ temp_pages/
 *.xlsx
 build/
 dist/
+*.exe
+generate_key.py
+generate_key.spec
+*.key
