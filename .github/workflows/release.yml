@@ -47,16 +47,28 @@ jobs:
           }
           Get-Item $exe | Select-Object Name, Length
 
+      - name: Build Windows Setup Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $tag = "${{ github.event.inputs.version || github.ref_name }}"
+          $ver = $tag.TrimStart('v')
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$ver" installer.iss
+
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: JPG-PDF-to-Excel-Windows
-          path: dist/JPG-PDF to Excel.exe
+          path: |
+            dist/JPG-PDF to Excel.exe
+            Output/JPG-PDF-to-Excel-Setup.exe
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.version || github.ref_name }}
           name: JPG-PDF to Excel ${{ github.event.inputs.version || github.ref_name }}
-          files: dist/JPG-PDF to Excel.exe
+          files: |
+            dist/JPG-PDF to Excel.exe
+            Output/JPG-PDF-to-Excel-Setup.exe
           generate_release_notes: true

@@ -10,6 +10,12 @@ dist/
 *.exe
 generate_key.py
 generate_key.spec
+generate key.exe
+generate key.spec
 *.key
 .env
+.env.*
 web/.env
+web/.env.*
+*.pem
+*.secret
