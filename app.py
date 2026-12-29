@@ -101,6 +101,22 @@ def ensure_licensed(root: tk.Tk) -> dict | None:
             }
             save_license(info)
             return info
+        # Offline / server-unreachable fallback: allow until local expiry date
+        err = str(resp.get("error", ""))
+        if err.startswith("Connection failed:") or err.startswith("Server returned HTTP 5"):
+            exp = saved.get("expires_at")
+            if exp == "Lifetime":
+                return saved
+            if exp:
+                try:
+                    from datetime import datetime, timezone
+                    exp_dt = datetime.fromisoformat(str(exp).replace("Z", "+00:00"))
+                    if exp_dt.tzinfo is None:
+                        exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+                    if exp_dt > datetime.now(timezone.utc):
+                        return saved
+                except Exception:
+                    pass
 
     # Show activation dialog
     result: dict | None = None
