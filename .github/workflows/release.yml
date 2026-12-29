@@ -32,12 +32,13 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install pyinstaller pyarmor
+          pip install pyinstaller cython setuptools
 
-      - name: Obfuscate source with PyArmor
+      - name: Compile core logic with Cython (.pyd)
+        shell: pwsh
         run: |
-          pyarmor gen -O obf app.py table_extractor.py
-          Copy-Item obf\* . -Recurse -Force
+          python -c "from setuptools import setup; from Cython.Build import cythonize; setup(ext_modules=cythonize('table_extractor.py', compiler_directives={'language_level': '3'}))" build_ext --inplace
+          Remove-Item table_extractor.py, table_extractor.c -Force
 
       - name: Build executable with PyInstaller
         run: pyinstaller PdfImagesToExcel.spec --noconfirm
