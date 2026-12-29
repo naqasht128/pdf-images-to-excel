@@ -1,10 +1,12 @@
 import hashlib
 import json
 import os
+import queue
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import urllib.error
 import urllib.request
 import uuid
@@ -35,7 +37,7 @@ BTN_SEC_HOVER = "#45494e"
 UI_FONT = ("Segoe UI", 9)
 MONO_FONT = ("Consolas", 9)
 
-CURRENT_VERSION = "2.0.12"
+CURRENT_VERSION = "2.0.13"
 GITHUB_LATEST_API = "https://api.github.com/repos/naqasht128/pdf-images-to-excel/releases/latest"
 ACTIVATE_URL = "https://pdfimagestoexcel.vercel.app/api/activate"
 LICENSE_DIR = Path(os.environ.get("APPDATA", Path.home())) / "JPG-PDF-to-Excel"
@@ -867,7 +869,7 @@ class PdfImagesToExcelApp:
         tk.Button(
             self.update_banner,
             text="Update Now",
-            command=lambda: self._download_and_install_update(setup_url),
+            command=lambda: self._download_and_install_update(setup_url, tag),
             bg=ACCENT_GREEN,
             fg=TEXT_WHITE,
             activebackground=ACCENT_GREEN_HOVER,
@@ -880,27 +882,271 @@ class PdfImagesToExcelApp:
         ).pack(side="right", padx=(0, 6))
         self.update_banner.pack(fill="x", pady=(0, 8), before=self.container.winfo_children()[1])
 
-    def _download_and_install_update(self, url: str):
+    def _download_and_install_update(self, url: str, tag: str = ""):
         if not url.endswith(".exe"):
             webbrowser.open(url)
             return
-        self.status_var.set("Downloading update…")
+        UpdateDialog(self.root, url, tag)
 
-        def worker():
-            try:
-                dest = Path(tempfile.gettempdir()) / "JPG-PDF-to-Excel-Setup.exe"
-                req = urllib.request.Request(url, headers={"User-Agent": "JPG-PDF-to-Excel"})
-                with urllib.request.urlopen(req, timeout=60) as resp, open(dest, "wb") as f:
-                    f.write(resp.read())
-                self.root.after(0, lambda: self._launch_installer(dest))
-            except Exception as e:
-                self.root.after(0, lambda: messagebox.showerror("Update Failed", f"Could not download update:\n{e}"))
 
-        threading.Thread(target=worker, daemon=True).start()
+class UpdateDialog(tk.Toplevel):
+    """Modal dialog displaying download progress and applying the update."""
 
-    def _launch_installer(self, installer_path: Path):
-        subprocess.Popen([str(installer_path)], shell=False)
-        self.root.destroy()
+    def __init__(self, parent: tk.Tk, url: str, version_tag: str = ""):
+        super().__init__(parent)
+        self.parent = parent
+        self.url = url
+        self.version_tag = version_tag
+        self.cancelled = False
+        self.temp_file: Path | None = None
+
+        self.withdraw()
+        self.title("Updating JPG-PDF to Excel")
+        self.configure(bg=BG_DARK)
+        self.resizable(False, False)
+        self.transient(parent)
+
+        try:
+            icon_file = resource_path("assets/app.ico")
+            if os.path.exists(icon_file):
+                self.iconbitmap(icon_file)
+        except Exception:
+            pass
+
+        w, h = 420, 195
+        px = parent.winfo_rootx() + (parent.winfo_width() // 2) - (w // 2)
+        py = parent.winfo_rooty() + (parent.winfo_height() // 2) - (h // 2)
+        self.geometry(f"{w}x{h}+{max(0, px)}+{max(0, py)}")
+
+        container = tk.Frame(self, bg=BG_DARK, padx=16, pady=16)
+        container.pack(fill="both", expand=True)
+
+        title_text = f"Downloading Update ({self.version_tag})..." if self.version_tag else "Downloading Update..."
+        tk.Label(
+            container,
+            text=title_text,
+            font=("Segoe UI", 11, "bold"),
+            fg=TEXT_WHITE,
+            bg=BG_DARK,
+        ).pack(anchor="w", pady=(0, 6))
+
+        self.lbl_status = tk.Label(
+            container,
+            text="Connecting to update server...",
+            font=UI_FONT,
+            fg=TEXT_MAIN,
+            bg=BG_DARK,
+        )
+        self.lbl_status.pack(anchor="w", pady=(0, 8))
+
+        self.prog = ttk.Progressbar(container, mode="determinate")
+        self.prog.pack(fill="x", pady=(0, 10))
+
+        self.lbl_details = tk.Label(
+            container,
+            text="0% (0.0 MB)",
+            font=UI_FONT,
+            fg=TEXT_MUTED,
+            bg=BG_DARK,
+        )
+        self.lbl_details.pack(anchor="w", pady=(0, 12))
+
+        btn_box = tk.Frame(container, bg=BG_DARK)
+        btn_box.pack(fill="x")
+
+        self.cancel_btn = tk.Button(
+            btn_box,
+            text="Cancel",
+            command=self.cancel,
+            bg=BTN_SEC_BG,
+            fg=TEXT_WHITE,
+            activebackground=BTN_SEC_HOVER,
+            activeforeground=TEXT_WHITE,
+            relief="flat",
+            font=UI_FONT,
+            padx=14,
+            pady=4,
+            cursor="hand2",
+        )
+        self.cancel_btn.pack(side="right")
+
+        self.queue: queue.Queue = queue.Queue()
+        self.protocol("WM_DELETE_WINDOW", self.cancel)
+
+        try:
+            hwnd = ctypes.windll.user32.GetParent(self.winfo_id())
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(ctypes.c_int(1)), 4)
+        except Exception:
+            pass
+
+        self.update_idletasks()
+        self.deiconify()
+        self.grab_set()
+
+        self._poll_queue()
+        threading.Thread(target=self._download_worker, daemon=True).start()
+
+    def _poll_queue(self):
+        try:
+            while True:
+                msg = self.queue.get_nowait()
+                kind = msg[0]
+                if kind == "progress":
+                    self._update_progress(*msg[1:])
+                elif kind == "progress_indeterminate":
+                    self._update_progress_indeterminate(msg[1])
+                elif kind == "complete":
+                    self._on_download_complete()
+                elif kind == "error":
+                    self._on_error(msg[1])
+                elif kind == "cancelled":
+                    if self.winfo_exists():
+                        self.destroy()
+                    return
+        except queue.Empty:
+            pass
+        if self.winfo_exists():
+            self.after(50, self._poll_queue)
+
+    def cancel(self):
+        self.cancelled = True
+        self.lbl_status.configure(text="Cancelling download...")
+        self.cancel_btn.configure(state="disabled")
+
+    def _download_worker(self):
+        try:
+            tpath = Path(tempfile.gettempdir()) / f"JPG-PDF-to-Excel-Setup_{int(time.time())}.exe"
+            self.temp_file = tpath
+            req = urllib.request.Request(
+                self.url,
+                headers={
+                    "User-Agent": "JPG-PDF-to-Excel",
+                    "Accept-Encoding": "identity",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                total = 0
+                cl = resp.headers.get("Content-Length")
+                if cl:
+                    try:
+                        total = int(cl)
+                    except (ValueError, TypeError):
+                        pass
+
+                downloaded = 0
+                if total > 0:
+                    self.queue.put(("progress", 0, 0.0, total / (1024 * 1024)))
+                else:
+                    self.queue.put(("progress_indeterminate", 0.0))
+
+                with open(tpath, "wb") as f:
+                    while True:
+                        if self.cancelled:
+                            break
+                        chunk = resp.read(65536)
+                        if not chunk:
+                            break
+                        f.write(chunk)
+                        downloaded += len(chunk)
+                        d_mb = downloaded / (1024 * 1024)
+                        if total > 0:
+                            pct = min(100, max(0, int((downloaded / total) * 100)))
+                            t_mb = total / (1024 * 1024)
+                            self.queue.put(("progress", pct, d_mb, t_mb))
+                        else:
+                            self.queue.put(("progress_indeterminate", d_mb))
+
+            if self.cancelled:
+                try:
+                    if tpath.exists():
+                        tpath.unlink()
+                except Exception:
+                    pass
+                self.queue.put(("cancelled",))
+                return
+
+            self.queue.put(("complete",))
+        except Exception as exc:
+            self.queue.put(("error", str(exc)))
+
+    def _update_progress(self, pct: int, downloaded_mb: float, total_mb: float):
+        if not self.winfo_exists():
+            return
+        if str(self.prog["mode"]) != "determinate":
+            self.prog.configure(mode="determinate")
+        self.prog.configure(maximum=100, value=pct)
+        self.lbl_status.configure(text="Downloading update package...")
+        self.lbl_details.configure(text=f"{pct}% ({downloaded_mb:.1f} MB / {total_mb:.1f} MB)")
+
+    def _update_progress_indeterminate(self, downloaded_mb: float):
+        if not self.winfo_exists():
+            return
+        if str(self.prog["mode"]) != "indeterminate":
+            self.prog.configure(mode="indeterminate")
+        self.prog.step(4)
+        self.lbl_status.configure(text="Downloading update package...")
+        self.lbl_details.configure(text=f"Downloading... ({downloaded_mb:.1f} MB)")
+
+    def _on_download_complete(self):
+        if not self.winfo_exists():
+            return
+        if str(self.prog["mode"]) != "determinate":
+            self.prog.configure(mode="determinate")
+        self.prog.configure(maximum=100, value=100)
+        self.lbl_status.configure(text="Download complete! Restarting to apply update...")
+        self.lbl_details.configure(text="Please wait a moment...")
+        self.cancel_btn.configure(state="disabled")
+        self.after(800, self._apply_update)
+
+    def _apply_update(self):
+        if self.temp_file and self.temp_file.exists():
+            _install_and_restart(self.temp_file, self.parent)
+
+    def _on_error(self, err_msg: str):
+        if not self.winfo_exists():
+            return
+        messagebox.showerror("Update Error", f"Failed to download update:\n{err_msg}", parent=self)
+        self.destroy()
+
+
+def _install_and_restart(installer_path: Path, root_window: tk.Tk):
+    """Strip PyInstaller/Tk env vars and launch Inno Setup detached."""
+    clean_env = os.environ.copy()
+    keys_to_remove = [
+        k for k in clean_env
+        if k.startswith("_PYI")
+        or k.startswith("_MEI")
+        or k.startswith("PYTHON")
+        or k.startswith("TCL")
+        or k.startswith("TK")
+    ]
+    for k in keys_to_remove:
+        clean_env.pop(k, None)
+
+    if hasattr(sys, "_MEIPASS"):
+        meipass = sys._MEIPASS.lower()
+        path_dirs = clean_env.get("PATH", "").split(os.pathsep)
+        path_dirs = [p for p in path_dirs if p.lower().rstrip("\\/") != meipass and "_mei" not in p.lower()]
+        clean_env["PATH"] = os.pathsep.join(path_dirs)
+
+    try:
+        DETACHED_FLAGS = 0x08000000 | 0x00000200
+        subprocess.Popen(
+            [str(installer_path), "/SILENT", "/CLOSEAPPLICATIONS", "/FORCECLOSEAPPLICATIONS", "/AUTOUPDATE=1"],
+            creationflags=DETACHED_FLAGS,
+            close_fds=True,
+            env=clean_env,
+        )
+    except Exception:
+        subprocess.Popen(
+            [str(installer_path), "/CLOSEAPPLICATIONS", "/FORCECLOSEAPPLICATIONS", "/AUTOUPDATE=1"],
+            env=clean_env,
+        )
+    try:
+        root_window.destroy()
+    except Exception:
+        pass
+    os._exit(0)
 
 
 def main():
