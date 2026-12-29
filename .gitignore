@@ -19,3 +19,4 @@ web/.env
 web/.env.*
 *.pem
 *.secret
+BLUEPRINT.md
