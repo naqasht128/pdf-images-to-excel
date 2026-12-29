@@ -28,7 +28,7 @@ BTN_SEC_HOVER = "#45494e"
 UI_FONT = ("Segoe UI", 9)
 MONO_FONT = ("Consolas", 9)
 
-CURRENT_VERSION = "2.0.4"
+CURRENT_VERSION = "2.0.5"
 
 
 def enable_dpi_awareness():
