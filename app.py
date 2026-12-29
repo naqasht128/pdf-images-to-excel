@@ -1,7 +1,9 @@
 import hashlib
 import json
 import os
+import subprocess
 import sys
+import tempfile
 import threading
 import urllib.error
 import urllib.request
@@ -33,7 +35,8 @@ BTN_SEC_HOVER = "#45494e"
 UI_FONT = ("Segoe UI", 9)
 MONO_FONT = ("Consolas", 9)
 
-CURRENT_VERSION = "2.0.8"
+CURRENT_VERSION = "2.0.9"
+GITHUB_LATEST_API = "https://api.github.com/repos/naqasht128/pdf-images-to-excel/releases/latest"
 ACTIVATE_URL = "https://pdfimagestoexcel.vercel.app/api/activate"
 LICENSE_DIR = Path(os.environ.get("APPDATA", Path.home())) / "JPG-PDF-to-Excel"
 LICENSE_FILE = LICENSE_DIR / "license.json"
@@ -239,6 +242,7 @@ class PdfImagesToExcelApp:
         self._center_window()
         # Ensure dark title bar applies after window is fully created
         self.root.after(100, lambda: set_dark_title_bar(self.root))
+        self.root.after(800, self._check_for_updates_async)
 
     # ── Styling ────────────────────────────────────────────────
 
@@ -294,6 +298,10 @@ class PdfImagesToExcelApp:
 
         container = tk.Frame(self.root, bg=BG_DARK)
         container.pack(fill="both", expand=True, padx=14, pady=12)
+        self.container = container
+
+        # Update notification banner (hidden by default)
+        self.update_banner = tk.Frame(container, bg="#1f6feb", padx=10, pady=6)
 
         # ── Header ──
         header = tk.Frame(container, bg=BG_DARK)
@@ -686,6 +694,95 @@ class PdfImagesToExcelApp:
     def _on_finished(self):
         self.is_running = False
         self.run_btn.configure(text="▶  Start Processing", state="normal")
+
+    # ── Auto-Update ────────────────────────────────────────────
+
+    @staticmethod
+    def _parse_ver(v: str) -> tuple[int, ...]:
+        return tuple(int(x) for x in v.lstrip("v").split(".") if x.isdigit())
+
+    def _check_for_updates_async(self):
+        def worker():
+            try:
+                req = urllib.request.Request(
+                    GITHUB_LATEST_API,
+                    headers={"User-Agent": "JPG-PDF-to-Excel"},
+                )
+                with urllib.request.urlopen(req, timeout=8) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                tag = data.get("tag_name", "")
+                if tag and self._parse_ver(tag) > self._parse_ver(CURRENT_VERSION):
+                    assets = data.get("assets", [])
+                    setup_url = next(
+                        (a["browser_download_url"] for a in assets if a.get("name", "").endswith(".exe")),
+                        data.get("html_url", ""),
+                    )
+                    self.root.after(0, lambda: self._show_update_banner(tag, setup_url))
+            except Exception:
+                pass
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _show_update_banner(self, tag: str, setup_url: str):
+        for w in self.update_banner.winfo_children():
+            w.destroy()
+        tk.Label(
+            self.update_banner,
+            text=f"🚀  New version {tag} is available!",
+            font=("Segoe UI", 9, "bold"),
+            fg=TEXT_WHITE,
+            bg="#1f6feb",
+        ).pack(side="left")
+        tk.Button(
+            self.update_banner,
+            text="×",
+            command=self.update_banner.pack_forget,
+            bg="#1f6feb",
+            fg=TEXT_WHITE,
+            activebackground="#1158c7",
+            activeforeground=TEXT_WHITE,
+            relief="flat",
+            font=("Segoe UI", 10, "bold"),
+            padx=6,
+            cursor="hand2",
+        ).pack(side="right")
+        tk.Button(
+            self.update_banner,
+            text="Update Now",
+            command=lambda: self._download_and_install_update(setup_url),
+            bg=ACCENT_GREEN,
+            fg=TEXT_WHITE,
+            activebackground=ACCENT_GREEN_HOVER,
+            activeforeground=TEXT_WHITE,
+            relief="flat",
+            font=("Segoe UI", 9, "bold"),
+            padx=10,
+            pady=2,
+            cursor="hand2",
+        ).pack(side="right", padx=(0, 6))
+        self.update_banner.pack(fill="x", pady=(0, 8), before=self.container.winfo_children()[1])
+
+    def _download_and_install_update(self, url: str):
+        if not url.endswith(".exe"):
+            webbrowser.open(url)
+            return
+        self.status_var.set("Downloading update…")
+
+        def worker():
+            try:
+                dest = Path(tempfile.gettempdir()) / "JPG-PDF-to-Excel-Setup.exe"
+                req = urllib.request.Request(url, headers={"User-Agent": "JPG-PDF-to-Excel"})
+                with urllib.request.urlopen(req, timeout=60) as resp, open(dest, "wb") as f:
+                    f.write(resp.read())
+                self.root.after(0, lambda: self._launch_installer(dest))
+            except Exception as e:
+                self.root.after(0, lambda: messagebox.showerror("Update Failed", f"Could not download update:\n{e}"))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _launch_installer(self, installer_path: Path):
+        subprocess.Popen([str(installer_path)], shell=False)
+        self.root.destroy()
 
 
 def main():
