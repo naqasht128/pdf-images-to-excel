@@ -30,6 +30,19 @@ MONO_FONT = ("Consolas", 9)
 CURRENT_VERSION = "2.0.0"
 
 
+def enable_dpi_awareness():
+    """Enable crisp DPI scaling on Windows 10/11."""
+    if sys.platform != "win32":
+        return
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+    except Exception:
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+        except Exception:
+            pass
+
+
 def set_dark_title_bar(window: tk.Tk | tk.Toplevel):
     """Enables Windows 10/11 native immersive dark mode title bar."""
     if sys.platform != "win32":
@@ -69,9 +82,10 @@ class _StreamRedirector:
 class PdfImagesToExcelApp:
     def __init__(self, root: tk.Tk):
         self.root = root
+        self.scale = max(1.0, self.root.winfo_fpixels("1i") / 96.0)
         self.root.title("JPG-PDF to Excel")
-        self.root.geometry("820x650")
-        self.root.minsize(700, 540)
+        self.root.geometry(f"{int(820 * self.scale)}x{int(650 * self.scale)}")
+        self.root.minsize(int(700 * self.scale), int(540 * self.scale))
         self.root.configure(bg=BG_DARK)
 
         set_dark_title_bar(root)
@@ -325,8 +339,10 @@ class PdfImagesToExcelApp:
         dlg.transient(self.root)
         dlg.grab_set()
         dlg.resizable(False, False)
+        set_dark_title_bar(dlg)
 
-        dlg_width, dlg_height = 400, 300
+        dlg_width = int(420 * self.scale)
+        dlg_height = int(300 * self.scale)
         x = self.root.winfo_rootx() + (self.root.winfo_width() - dlg_width) // 2
         y = self.root.winfo_rooty() + (self.root.winfo_height() - dlg_height) // 2
         dlg.geometry(f"{dlg_width}x{dlg_height}+{x}+{y}")
@@ -339,7 +355,7 @@ class PdfImagesToExcelApp:
         tk.Label(card, text=f"v{CURRENT_VERSION}", font=UI_FONT,
                  fg=ACCENT_BLUE, bg=CARD_BG).pack(anchor="w", pady=(2, 10))
         tk.Label(card, text="Extract tables from PDFs and images into formatted Excel workbooks.",
-                 font=UI_FONT, fg=TEXT_MAIN, bg=CARD_BG, wraplength=360, justify="left").pack(anchor="w", pady=(0, 12))
+                 font=UI_FONT, fg=TEXT_MAIN, bg=CARD_BG, wraplength=int(370 * self.scale), justify="left").pack(anchor="w", pady=(0, 12))
 
         # Support card
         sup_card = tk.Frame(card, bg=BG_DARK, bd=1, relief="solid", highlightbackground=BORDER_COLOR, highlightthickness=1)
@@ -493,6 +509,7 @@ class PdfImagesToExcelApp:
 
 
 def main():
+    enable_dpi_awareness()
     root = tk.Tk()
     PdfImagesToExcelApp(root)
     root.mainloop()
