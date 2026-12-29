@@ -51,19 +51,27 @@ export async function POST(req: Request) {
         );
       }
 
+      const token = `${normalizedKey.split("-")[1]}${normalizedKey.split("-")[2]}`;
+      const isSixMonths = token.startsWith("6M");
+      const plan = isSixMonths ? "6 Months" : "1 Year";
+      const days = isSixMonths ? 180 : 365;
+      const now = new Date();
+      const expiresAt = new Date(now.getTime() + days * 24 * 60 * 60 * 1000).toISOString();
+
       // Auto-register valid hardware-signed key in Supabase
       await supabase.from("pdf_excel_licenses").insert({
         license_key: normalizedKey,
         machine_id: String(machine_id),
-        plan: "1 Year",
+        plan,
         is_active: true,
-        activated_at: new Date().toISOString(),
+        activated_at: now.toISOString(),
+        expires_at: expiresAt,
       });
 
       return NextResponse.json({
         valid: true,
-        plan: "1 Year",
-        expires_at: null,
+        plan,
+        expires_at: expiresAt,
       });
     }
 
