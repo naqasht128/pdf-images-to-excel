@@ -46,7 +46,7 @@ jobs:
       - name: Verify built EXE
         shell: pwsh
         run: |
-          $exe = "dist\JPG-PDF to Excel.exe"
+          $exe = "dist\JPG-PDF to Excel\JPG-PDF to Excel.exe"
           if (-not (Test-Path $exe)) {
             Write-Error "Build failed: $exe not found"
             exit 1
