@@ -261,8 +261,8 @@ class PdfImagesToExcelApp:
         self.license_info = license_info or {}
         self.scale = max(1.0, self.root.winfo_fpixels("1i") / 96.0)
         self.root.title("JPG-PDF to Excel")
-        self.root.geometry(f"{int(720 * self.scale)}x{int(560 * self.scale)}")
-        self.root.minsize(int(640 * self.scale), int(480 * self.scale))
+        self.root.geometry(f"{int(680 * self.scale)}x{int(560 * self.scale)}")
+        self.root.minsize(int(600 * self.scale), int(480 * self.scale))
         self.root.configure(bg=BG_DARK)
 
         set_dark_title_bar(root)
@@ -418,12 +418,40 @@ class PdfImagesToExcelApp:
             if self.separate_files_var.get():
                 self.single_file_var.set(False)
 
-        cb_row = ttk.Frame(output_frame, style="TFrame")
+        cb_row = tk.Frame(output_frame, bg=CARD_BG)
         cb_row.pack(anchor="w", pady=(2, 0))
-        ttk.Checkbutton(cb_row, text="Single File (combine all into one sheet)",
-                        variable=self.single_file_var, command=_toggle_single).pack(side="left", padx=(0, 15))
-        ttk.Checkbutton(cb_row, text="Separate Files (sheet per page / image)",
-                        variable=self.separate_files_var, command=_toggle_separate).pack(side="left")
+        def _make_checkbox(parent, text, var, cmd):
+            wrap = tk.Frame(parent, bg=CARD_BG, cursor="hand2")
+            box = tk.Label(
+                wrap, text="", width=2,
+                font=("Segoe UI", 8, "bold"),
+                fg=TEXT_WHITE, bg=INPUT_BG,
+                highlightbackground=BORDER_COLOR, highlightthickness=1,
+            )
+            box.pack(side="left", padx=(0, 6))
+            lbl = tk.Label(wrap, text=text, font=UI_FONT, fg=TEXT_MAIN, bg=CARD_BG)
+            lbl.pack(side="left")
+
+            def _refresh(*_):
+                if var.get():
+                    box.configure(text="✓", bg=ACCENT_GREEN, highlightbackground=ACCENT_GREEN)
+                else:
+                    box.configure(text="", bg=INPUT_BG, highlightbackground=BORDER_COLOR)
+
+            def _on_click(_e=None):
+                var.set(not var.get())
+                cmd()
+
+            var.trace_add("write", _refresh)
+            _refresh()
+            for w in (wrap, box, lbl):
+                w.bind("<Button-1>", _on_click)
+            return wrap
+
+        _make_checkbox(cb_row, "Single File (combine all into one sheet)",
+                       self.single_file_var, _toggle_single).pack(side="left", padx=(0, 15))
+        _make_checkbox(cb_row, "Separate Files (sheet per page / image)",
+                       self.separate_files_var, _toggle_separate).pack(side="left")
 
         # ── 3. Processing section card ──
         progress_frame = ttk.LabelFrame(container, text="3  ·  Processing Progress",
@@ -534,7 +562,7 @@ class PdfImagesToExcelApp:
         card = tk.Frame(dlg, bg=BG_DARK)
         card.pack(fill="both", expand=True, padx=18, pady=16)
 
-        tk.Label(card, text=f"⚡  JPG-PDF to Excel v{CURRENT_VERSION}", font=("Segoe UI", 14, "bold"),
+        tk.Label(card, text=f"JPG-PDF to Excel v{CURRENT_VERSION}", font=("Segoe UI", 14, "bold"),
                  fg=TEXT_WHITE, bg=BG_DARK).pack(anchor="center", pady=(4, 4))
         tk.Label(card, text="Extract tables from PDFs and images into formatted Excel workbooks",
                  font=UI_FONT, fg=TEXT_MUTED, bg=BG_DARK, wraplength=int(410 * self.scale), justify="center").pack(anchor="center", pady=(0, 14))
@@ -570,7 +598,7 @@ class PdfImagesToExcelApp:
         tk.Button(
             btn_frame,
             text="🔄  Check for Updates",
-            command=lambda: webbrowser.open("https://github.com/naqasht128/pdf-images-to-excel/releases/latest"),
+            command=lambda: self._check_for_updates_async(interactive=True, parent=dlg),
             bg=ACCENT_BLUE,
             fg=TEXT_WHITE,
             activebackground="#005a9e",
@@ -729,7 +757,34 @@ class PdfImagesToExcelApp:
         self.open_btn.configure(state="normal")
         self.ok_var.set(f"OK: {len(self.input_paths)}")
         self.status_var.set("Completed")
-        messagebox.showinfo("Done", f"Tables extracted successfully to:\n{out_path}")
+
+        dlg = tk.Toplevel(self.root)
+        dlg.title("Done")
+        dlg.transient(self.root)
+        dlg.grab_set()
+        dlg.resizable(False, False)
+        if sys.platform == "win32":
+            dlg.attributes("-toolwindow", True)
+        set_dark_title_bar(dlg)
+
+        w, h = int(420 * self.scale), int(155 * self.scale)
+        x = self.root.winfo_rootx() + (self.root.winfo_width() - w) // 2
+        y = self.root.winfo_rooty() + (self.root.winfo_height() - h) // 2
+        dlg.geometry(f"{w}x{h}+{x}+{y}")
+
+        frame = ttk.Frame(dlg, padding=16)
+        frame.pack(fill="both", expand=True)
+
+        ttk.Label(frame, text=f"Tables extracted successfully to:\n{out_path}",
+                  wraplength=int(380 * self.scale), justify="left").pack(anchor="w", pady=(0, 14))
+
+        btn_row = ttk.Frame(frame)
+        btn_row.pack(fill="x", side="bottom")
+        ttk.Button(btn_row, text="Open Excel",
+                   command=lambda: (os.startfile(str(out_path)), dlg.destroy())).pack(side="left", padx=(0, 8))
+        ttk.Button(btn_row, text="Open Folder",
+                   command=lambda: (os.startfile(str(out_path.parent)), dlg.destroy())).pack(side="left")
+        ttk.Button(btn_row, text="Close", command=dlg.destroy).pack(side="right")
 
     def _on_finished(self):
         self.is_running = False
@@ -741,7 +796,7 @@ class PdfImagesToExcelApp:
     def _parse_ver(v: str) -> tuple[int, ...]:
         return tuple(int(x) for x in v.lstrip("v").split(".") if x.isdigit())
 
-    def _check_for_updates_async(self):
+    def _check_for_updates_async(self, interactive: bool = False, parent: tk.Toplevel | None = None):
         def worker():
             try:
                 req = urllib.request.Request(
@@ -755,11 +810,34 @@ class PdfImagesToExcelApp:
                     assets = data.get("assets", [])
                     setup_url = next(
                         (a["browser_download_url"] for a in assets if a.get("name", "").endswith(".exe")),
-                        data.get("html_url", ""),
+                        "",
                     )
-                    self.root.after(0, lambda: self._show_update_banner(tag, setup_url))
+                    if interactive:
+                        def _ask():
+                            if setup_url and messagebox.askyesno(
+                                "Update Available",
+                                f"New version {tag} is available.\n\nDownload and install now?",
+                                parent=parent,
+                            ):
+                                if parent:
+                                    parent.destroy()
+                                self._download_and_install_update(setup_url)
+                        self.root.after(0, _ask)
+                    else:
+                        self.root.after(0, lambda: self._show_update_banner(tag, setup_url))
+                elif interactive:
+                    self.root.after(0, lambda: messagebox.showinfo(
+                        "Up to Date",
+                        f"You are already on the latest version (v{CURRENT_VERSION}).",
+                        parent=parent,
+                    ))
             except Exception:
-                pass
+                if interactive:
+                    self.root.after(0, lambda: messagebox.showwarning(
+                        "Update Check",
+                        "Could not check for updates right now.",
+                        parent=parent,
+                    ))
 
         threading.Thread(target=worker, daemon=True).start()
 
