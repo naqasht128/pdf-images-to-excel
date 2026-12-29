@@ -35,7 +35,7 @@ BTN_SEC_HOVER = "#45494e"
 UI_FONT = ("Segoe UI", 9)
 MONO_FONT = ("Consolas", 9)
 
-CURRENT_VERSION = "2.0.9"
+CURRENT_VERSION = "2.0.10"
 GITHUB_LATEST_API = "https://api.github.com/repos/naqasht128/pdf-images-to-excel/releases/latest"
 ACTIVATE_URL = "https://pdfimagestoexcel.vercel.app/api/activate"
 LICENSE_DIR = Path(os.environ.get("APPDATA", Path.home())) / "JPG-PDF-to-Excel"
@@ -111,7 +111,7 @@ def ensure_licensed(root: tk.Tk) -> dict | None:
         dlg.attributes("-toolwindow", True)
     set_dark_title_bar(dlg)
 
-    w, h = int(430 * scale), int(230 * scale)
+    w, h = int(460 * scale), int(340 * scale)
     sw, sh = dlg.winfo_screenwidth(), dlg.winfo_screenheight()
     dlg.geometry(f"{w}x{h}+{(sw - w) // 2}+{(sh - h) // 2}")
 
@@ -120,14 +120,54 @@ def ensure_licensed(root: tk.Tk) -> dict | None:
 
     tk.Label(frame, text="License Activation Required", font=("Segoe UI", 12, "bold"),
              fg=TEXT_WHITE, bg=BG_DARK).pack(anchor="w")
-    tk.Label(frame, text="Enter your serial key to activate JPG-PDF to Excel:", font=UI_FONT,
+    tk.Label(frame, text="Send your Machine Hardware ID to receive a serial key.", font=UI_FONT,
              fg=TEXT_MUTED, bg=BG_DARK).pack(anchor="w", pady=(2, 10))
+
+    # Machine Hardware ID Card
+    hw_card = tk.Frame(frame, bg=CARD_BG, bd=1, relief="solid", highlightbackground=BORDER_COLOR, highlightthickness=1)
+    hw_card.pack(fill="x", pady=(0, 12))
+    hw_inner = tk.Frame(hw_card, bg=CARD_BG)
+    hw_inner.pack(fill="x", padx=10, pady=8)
+    tk.Label(hw_inner, text="MACHINE HARDWARE ID", font=("Segoe UI", 8, "bold"),
+             fg=TEXT_MUTED, bg=CARD_BG).pack(anchor="w")
+    hw_row = tk.Frame(hw_inner, bg=CARD_BG)
+    hw_row.pack(fill="x", pady=(4, 0))
+    hw_var = tk.StringVar(value=machine_id)
+    hw_entry = tk.Entry(hw_row, textvariable=hw_var, state="readonly", readonlybackground=INPUT_BG,
+                        fg="#4ec9b0", relief="flat", font=("Consolas", 10, "bold"))
+    hw_entry.pack(side="left", fill="x", expand=True, ipady=4, padx=(0, 6))
+    tk.Button(
+        hw_row,
+        text="Copy ID",
+        command=lambda: (dlg.clipboard_clear(), dlg.clipboard_append(machine_id)),
+        bg=BTN_SEC_BG,
+        fg=TEXT_WHITE,
+        activebackground=BTN_SEC_HOVER,
+        activeforeground=TEXT_WHITE,
+        relief="flat",
+        font=UI_FONT,
+        padx=10,
+        pady=3,
+        cursor="hand2",
+    ).pack(side="right")
+
+    tk.Label(frame, text="Enter Serial Key:", font=UI_FONT,
+             fg=TEXT_MAIN, bg=BG_DARK).pack(anchor="w", pady=(0, 4))
 
     key_var = tk.StringVar()
     entry = tk.Entry(frame, textvariable=key_var, bg=INPUT_BG, fg=TEXT_WHITE,
                      insertbackground=TEXT_WHITE, relief="flat", font=("Consolas", 11))
     entry.pack(fill="x", ipady=6, pady=(0, 8))
     entry.focus_set()
+
+    # Right-click context menu (Cut / Copy / Paste / Select All)
+    ctx_menu = tk.Menu(entry, tearoff=0, bg=CARD_BG, fg=TEXT_WHITE, activebackground=ACCENT_BLUE, activeforeground=TEXT_WHITE)
+    ctx_menu.add_command(label="Cut", command=lambda: entry.event_generate("<<Cut>>"))
+    ctx_menu.add_command(label="Copy", command=lambda: entry.event_generate("<<Copy>>"))
+    ctx_menu.add_command(label="Paste", command=lambda: entry.event_generate("<<Paste>>"))
+    ctx_menu.add_separator()
+    ctx_menu.add_command(label="Select All", command=lambda: entry.select_range(0, tk.END))
+    entry.bind("<Button-3>", lambda e: ctx_menu.tk_popup(e.x_root, e.y_root))
 
     err_var = tk.StringVar(value="")
     tk.Label(frame, textvariable=err_var, font=UI_FONT, fg="#f85149", bg=BG_DARK).pack(anchor="w", pady=(0, 10))
