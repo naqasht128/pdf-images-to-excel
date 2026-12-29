@@ -11,3 +11,5 @@ dist/
 generate_key.py
 generate_key.spec
 *.key
+.env
+web/.env
