@@ -85,8 +85,8 @@ class PdfImagesToExcelApp:
         self.root = root
         self.scale = max(1.0, self.root.winfo_fpixels("1i") / 96.0)
         self.root.title("JPG-PDF to Excel")
-        self.root.geometry(f"{int(820 * self.scale)}x{int(650 * self.scale)}")
-        self.root.minsize(int(700 * self.scale), int(540 * self.scale))
+        self.root.geometry(f"{int(720 * self.scale)}x{int(560 * self.scale)}")
+        self.root.minsize(int(640 * self.scale), int(480 * self.scale))
         self.root.configure(bg=BG_DARK)
 
         set_dark_title_bar(root)
