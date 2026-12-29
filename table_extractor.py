@@ -275,6 +275,8 @@ class TableExtractor:
         current_row = 1
 
         total = len(work_items)
+        if progress_fn:
+            progress_fn(0, total)
         for idx, (label, img_path) in enumerate(work_items, start=1):
             self.log(f"[{idx}/{total}] Extracting tables from {label}...")
             tables = self._extract_tables_from_image(img_path)

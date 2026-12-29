@@ -28,7 +28,7 @@ BTN_SEC_HOVER = "#45494e"
 UI_FONT = ("Segoe UI", 9)
 MONO_FONT = ("Consolas", 9)
 
-CURRENT_VERSION = "2.0.3"
+CURRENT_VERSION = "2.0.4"
 
 
 def enable_dpi_awareness():
@@ -531,9 +531,14 @@ class PdfImagesToExcelApp:
         pct = (current / total) * 100 if total else 0
 
         def _apply():
-            self.progress.configure(value=pct)
+            self.progress["value"] = pct
             self.pct_var.set(f"{int(round(pct))}%")
-            self.status_var.set(f"Processing file {current} of {total}…" if total else "Processing…")
+            if current == 0 and total > 0:
+                self.status_var.set(f"Processing 1 of {total}…")
+            elif total > 0:
+                self.status_var.set(f"Processed {current} of {total}…")
+            else:
+                self.status_var.set("Processing…")
 
         self.root.after(0, _apply)
 
