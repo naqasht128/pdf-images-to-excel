@@ -20,7 +20,7 @@ export async function POST(req: Request) {
     const normalizedKey = String(key).trim().toUpperCase();
 
     const { data: license, error } = await supabase
-      .from("licenses")
+      .from("pdf_excel_licenses")
       .select("*")
       .eq("license_key", normalizedKey)
       .single();
@@ -55,7 +55,7 @@ export async function POST(req: Request) {
 
     if (!license.machine_id) {
       await supabase
-        .from("licenses")
+        .from("pdf_excel_licenses")
         .update({
           machine_id,
           activated_at: new Date().toISOString(),

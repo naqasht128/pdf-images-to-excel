@@ -1,4 +1,4 @@
-create table if not exists public.licenses (
+create table if not exists public.pdf_excel_licenses (
   id uuid primary key default gen_random_uuid(),
   license_key text unique not null,
   customer_email text,
@@ -10,4 +10,4 @@ create table if not exists public.licenses (
   created_at timestamptz not null default now()
 );
 
-alter table public.licenses enable row level security;
+alter table public.pdf_excel_licenses enable row level security;
