@@ -9,13 +9,19 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 
-function expectedKeyForMachine(machineId: string): string {
-  const digest = crypto
+function isValidSignedKey(key: string): boolean {
+  const parts = key.split("-");
+  if (parts.length !== 5 || parts[0] !== "TNDEV") return false;
+  const token = `${parts[1]}${parts[2]}`;
+  const sig = `${parts[3]}${parts[4]}`;
+  if (token.length !== 8 || sig.length !== 8) return false;
+  const expected = crypto
     .createHash("sha256")
-    .update(`${machineId.trim()}:${SECRET_SALT}`, "utf8")
+    .update(`${token}:${SECRET_SALT}`, "utf8")
     .digest("hex")
+    .slice(0, 8)
     .toUpperCase();
-  return `TNDEV-${digest.slice(0, 4)}-${digest.slice(4, 8)}-${digest.slice(8, 12)}-${digest.slice(12, 16)}`;
+  return sig === expected;
 }
 
 export async function POST(req: Request) {
@@ -30,7 +36,6 @@ export async function POST(req: Request) {
     }
 
     const normalizedKey = String(key).trim().toUpperCase();
-    const expectedKey = expectedKeyForMachine(String(machine_id));
 
     const { data: license } = await supabase
       .from("pdf_excel_licenses")
@@ -39,7 +44,7 @@ export async function POST(req: Request) {
       .maybeSingle();
 
     if (!license) {
-      if (normalizedKey !== expectedKey) {
+      if (!isValidSignedKey(normalizedKey)) {
         return NextResponse.json(
           { valid: false, error: "Invalid license key." },
           { status: 403 }
