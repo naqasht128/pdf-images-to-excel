@@ -37,7 +37,7 @@ BTN_SEC_HOVER = "#45494e"
 UI_FONT = ("Segoe UI", 9)
 MONO_FONT = ("Consolas", 9)
 
-CURRENT_VERSION = "2.0.14"
+CURRENT_VERSION = "2.0.15"
 GITHUB_LATEST_API = "https://api.github.com/repos/naqasht128/pdf-images-to-excel/releases/latest"
 ACTIVATE_URL = "https://pdfimagestoexcel.vercel.app/api/activate"
 LICENSE_DIR = Path(os.environ.get("APPDATA", Path.home())) / "JPG-PDF-to-Excel"
@@ -279,8 +279,8 @@ class PdfImagesToExcelApp:
         self.license_info = license_info or {}
         self.scale = max(1.0, self.root.winfo_fpixels("1i") / 96.0)
         self.root.title("JPG-PDF to Excel")
-        self.root.geometry(f"{int(680 * self.scale)}x{int(560 * self.scale)}")
-        self.root.minsize(int(600 * self.scale), int(480 * self.scale))
+        self.root.geometry(f"{int(626 * self.scale)}x{int(560 * self.scale)}")
+        self.root.minsize(int(552 * self.scale), int(480 * self.scale))
         self.root.configure(bg=BG_DARK)
 
         set_dark_title_bar(root)
@@ -440,10 +440,9 @@ class PdfImagesToExcelApp:
         cb_row.pack(anchor="w", pady=(2, 0))
         def _make_checkbox(parent, text, var, cmd):
             wrap = tk.Frame(parent, bg=CARD_BG, cursor="hand2")
-            box = tk.Label(
-                wrap, text="", width=2,
-                font=("Segoe UI", 8, "bold"),
-                fg=TEXT_WHITE, bg=INPUT_BG,
+            box = tk.Canvas(
+                wrap, width=16, height=16,
+                bg=INPUT_BG, bd=0,
                 highlightbackground=BORDER_COLOR, highlightthickness=1,
             )
             box.pack(side="left", padx=(0, 6))
@@ -451,10 +450,15 @@ class PdfImagesToExcelApp:
             lbl.pack(side="left")
 
             def _refresh(*_):
+                box.delete("all")
                 if var.get():
-                    box.configure(text="✓", bg=ACCENT_GREEN, highlightbackground=ACCENT_GREEN)
+                    box.configure(bg=ACCENT_GREEN, highlightbackground=ACCENT_GREEN)
+                    box.create_line(
+                        3, 8, 6.5, 11.5, 13, 4.5,
+                        fill=TEXT_WHITE, width=2, capstyle="round", joinstyle="round",
+                    )
                 else:
-                    box.configure(text="", bg=INPUT_BG, highlightbackground=BORDER_COLOR)
+                    box.configure(bg=INPUT_BG, highlightbackground=BORDER_COLOR)
 
             def _on_click(_e=None):
                 var.set(not var.get())
@@ -534,7 +538,7 @@ class PdfImagesToExcelApp:
 
     def _center_window(self):
         self.root.update_idletasks()
-        width = max(self.root.winfo_width(), 820)
+        width = max(self.root.winfo_width(), int(626 * self.scale))
         height = max(self.root.winfo_height(), 650)
         x = (self.root.winfo_screenwidth() - width) // 2
         y = (self.root.winfo_screenheight() - height) // 2
